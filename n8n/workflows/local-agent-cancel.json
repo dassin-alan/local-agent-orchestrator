@@ -1,0 +1,134 @@
+{
+  "name": "Local Agent - Cancel Task",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "dc747a66-d398-4d72-b3ee-f8e9caa1d875",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "local-agent-cancel",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "a0b5fd25-8194-435d-8c9d-45176998eb2c",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ff070a19-817b-4549-ac1c-90133060bfe7",
+              "name": "baseUrl",
+              "value": "http://127.0.0.1:8787",
+              "type": "string"
+            },
+            {
+              "id": "ce13a76c-c2b8-4616-9cee-b70f76bdd4b8",
+              "name": "taskId",
+              "value": "PASTE_TASK_ID_HERE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fae7b865-3371-4a1d-b4df-cd5798c1d4bb",
+      "name": "Cancel Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.baseUrl + '/v1/tasks/' + ($('Webhook Trigger').isExecuted ? $('Webhook Trigger').first().json.body.taskId : $json.taskId) + '/cancel' }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "324a5f60-fb22-4700-80ef-eb4f3445bf61",
+      "name": "Cancel Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        20,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Cancel a Local Agent task\nPaste a real task ID into **Cancel Parameters** and execute manually, or POST `{ \"taskId\": \"...\" }` to `/webhook/local-agent-cancel` after publishing.",
+        "height": 180,
+        "width": 360,
+        "color": 3
+      },
+      "id": "7cc7b846-a8e7-4569-ac03-5828ae7abb70",
+      "name": "Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Cancel Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Cancel Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Parameters": {
+      "main": [
+        [
+          {
+            "node": "Cancel Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}

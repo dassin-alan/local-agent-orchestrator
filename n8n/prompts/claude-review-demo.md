@@ -1,0 +1,1 @@
+Review the current repository in read-only mode. Verify whether `n8n-agent-result.txt` exists and contains exactly one line: `N8N_CODEX_CLAUDE_LOOP_OK`. Do not modify files. Report PASS or FAIL with one short reason.

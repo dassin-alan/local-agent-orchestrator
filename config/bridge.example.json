@@ -1,0 +1,21 @@
+{
+  "host": "127.0.0.1",
+  "port": 8787,
+  "workspaceRoots": [
+    "../workspaces"
+  ],
+  "dataDirectory": "../data",
+  "automaticWriteInApprovedTask": true,
+  "requireHumanApprovalBeforeEveryWrite": false,
+  "requireHumanApprovalForHighRiskOperations": true,
+  "maxParallelReadAgents": 2,
+  "maxParallelWriteAgents": 1,
+  "maxRepairRounds": 2,
+  "defaultTimeoutSeconds": 600,
+  "maxTimeoutSeconds": 1800,
+  "allowGitCommit": false,
+  "allowGitPush": false,
+  "allowForceReset": false,
+  "allowSecretFileModification": false,
+  "repositoryProfiles": {}
+}

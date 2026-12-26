@@ -1,0 +1,679 @@
+{
+  "name": "Local Agent - Codex Development to Claude Review",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7536e0cb-9564-429d-a5b9-bfd90c8d5f17",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1080,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "local-agent-run",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "c5bbf2e9-c0db-49b4-98b7-cd2b16a51d91",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Local Agent Orchestrator\n1. Ensure the bridge health endpoint is online.\n2. Edit **Task Parameters** if you want another Git repository or prompt.\n3. Click **Execute workflow**, or POST to `/webhook/local-agent-run` after publishing.\n\nThe workflow creates a Codex developer task, polls it, then sends the successful Worktree to Claude for a read-only review.",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "78a3d27c-c3ee-4ea0-b383-cd7bb815a022",
+      "name": "Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1120,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8787/health",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "079f94e4-3bf7-4216-8705-a9b0ba62b59f",
+      "name": "Bridge Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -860,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "v11-review-status-gate",
+              "leftValue": "={{ $json.status === 'succeeded' && $json.reviewVerdict === 'PASS' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "v11-review-succeeded-gate",
+      "name": "Review Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1620,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "v11-review-failed-status",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "v11-review-failed-route",
+              "name": "route",
+              "value": "={{ $json.status === 'requires_approval' ? 'human_approval' : ($json.status === 'inconclusive' ? 'human_review' : ($json.status === 'review_failed' ? 'review_failed' : 'failed')) }}",
+              "type": "string"
+            },
+            {
+              "id": "v11-review-failed-summary",
+              "name": "summary",
+              "value": "={{ $json.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "v11-review-not-passed",
+      "name": "Review Not Passed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1840,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2e3ad48a-27f2-47eb-a41c-717aa27bfe78",
+              "name": "baseUrl",
+              "value": "http://127.0.0.1:8787",
+              "type": "string"
+            },
+            {
+              "id": "275da2fb-1700-40d4-b8ec-c293a61262f0",
+              "name": "workspace",
+              "value": "<absolute-repository-path>",
+              "type": "string"
+            },
+            {
+              "id": "7ea38a60-f004-4aa0-8e6f-64830f76bff1",
+              "name": "codexPromptFile",
+              "value": "<absolute-repository-path>\\n8n\\prompts\\codex-demo.md",
+              "type": "string"
+            },
+            {
+              "id": "dd762340-ea07-4cb0-b38d-2c7ad41629c2",
+              "name": "claudePromptFile",
+              "value": "<absolute-repository-path>\\n8n\\prompts\\claude-review-demo.md",
+              "type": "string"
+            },
+            {
+              "id": "86225833-8e71-414f-95d5-ac63e227c010",
+              "name": "timeoutSeconds",
+              "value": 600,
+              "type": "number"
+            },
+            {
+              "id": "v11-idempotency-key",
+              "name": "idempotencyKey",
+              "value": "={{ $json.body?.idempotencyKey || ('n8n-' + $execution.id) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c54a9dd9-d052-45ca-9ae1-3647b4f3e8f3",
+      "name": "Task Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -640,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Task Parameters').first().json.baseUrl + '/v1/tasks' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { agent: 'codex', role: 'developer', workspace: $('Task Parameters').first().json.workspace, promptFile: $('Task Parameters').first().json.codexPromptFile, timeoutSeconds: Number($('Task Parameters').first().json.timeoutSeconds), idempotencyKey: $('Task Parameters').first().json.idempotencyKey + '-developer' } }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "3a33c07d-b859-4ba9-a0f7-b3c188d02667",
+      "name": "Start Codex Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -400,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "7ba4cb80-a2d9-44aa-b580-6c9846baf082",
+      "name": "Wait Development",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -180,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Task Parameters').first().json.baseUrl + '/v1/tasks/' + $('Start Codex Task').first().json.taskId }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "1e82fb1f-9dfb-4836-b15d-df797fa1ae9f",
+      "name": "Get Development Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        40,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5fe3a684-ac19-4afb-a61e-1f36eb57e18e",
+              "leftValue": "={{ ['queued', 'waiting_for_lock', 'running', 'agent_completed', 'verifying'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "728e78b4-af8a-4d18-9635-c11fe7071110",
+      "name": "Development Pending?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f2c8cf11-e9bd-4a6d-aa8d-5fcced53d18d",
+              "leftValue": "={{ $json.status === 'succeeded' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "07f427ff-3fd3-4397-8670-9cf9fa497d99",
+      "name": "Development Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Task Parameters').first().json.baseUrl + '/v1/tasks' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { agent: 'claude', role: 'reviewer', workspace: $('Task Parameters').first().json.workspace, promptFile: $('Task Parameters').first().json.claudePromptFile, sourceTaskId: $('Start Codex Task').first().json.taskId, timeoutSeconds: Number($('Task Parameters').first().json.timeoutSeconds), idempotencyKey: $('Task Parameters').first().json.idempotencyKey + '-reviewer' } }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "40a58944-1552-4980-ac2c-b116c8d3c507",
+      "name": "Start Claude Review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        740,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "d00e22ca-a676-4229-91e1-7393e4d0a3b0",
+      "name": "Wait Review",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Task Parameters').first().json.baseUrl + '/v1/tasks/' + $('Start Claude Review').first().json.taskId }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "30fe4b4e-a407-4624-b633-28cf3f3f23ff",
+      "name": "Get Review Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1180,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "64007de0-d0c5-4588-a8cb-c142424972d8",
+              "leftValue": "={{ ['queued', 'waiting_for_lock', 'running', 'agent_completed', 'review_pending'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11120a60-5120-4b36-b009-496b1ca5133d",
+      "name": "Review Pending?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2d927a39-5485-47db-9258-e8462b25cd5c",
+              "name": "developmentTaskId",
+              "value": "={{ $('Start Codex Task').first().json.taskId }}",
+              "type": "string"
+            },
+            {
+              "id": "32ca730c-25a9-46e3-8849-de595086650d",
+              "name": "developmentStatus",
+              "value": "={{ $('Get Development Status').last().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "af4d67cc-da9a-45ca-96a5-52512b6b609b",
+              "name": "worktreePath",
+              "value": "={{ $('Get Development Status').last().json.worktreePath }}",
+              "type": "string"
+            },
+            {
+              "id": "ffbba584-071e-4513-ab14-622b07e80331",
+              "name": "reviewTaskId",
+              "value": "={{ $('Start Claude Review').first().json.taskId }}",
+              "type": "string"
+            },
+            {
+              "id": "33a68b26-6bbf-411d-957c-ce8f6d584147",
+              "name": "reviewStatus",
+              "value": "={{ $('Get Review Status').last().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "12b6ba4b-e684-411e-b0de-ed3e2461c580",
+              "name": "reviewSummary",
+              "value": "={{ $('Get Review Status').last().json.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "v11-final-review-verdict",
+              "name": "reviewVerdict",
+              "value": "={{ $('Get Review Status').last().json.reviewVerdict }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "888d963c-4452-48fd-a397-5d68c018ac47",
+      "name": "Final Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1640,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ff6fe5ea-a849-44d4-843a-579f996f1e23",
+              "name": "developmentTaskId",
+              "value": "={{ $('Start Codex Task').first().json.taskId }}",
+              "type": "string"
+            },
+            {
+              "id": "48724c4d-631c-470d-bfc3-69bcbf38cb8f",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "e8e55e6f-926c-4a9d-b7dd-5b5ebcfa7b61",
+              "name": "errorCode",
+              "value": "={{ $json.errorCode }}",
+              "type": "string"
+            },
+            {
+              "id": "0a2a2bde-44c2-42ce-8d80-a2ed06b21fa6",
+              "name": "summary",
+              "value": "={{ $json.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "59f663ad-3550-4b28-83d5-05496929d904",
+      "name": "Development Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Bridge Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Bridge Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bridge Health Check": {
+      "main": [
+        [
+          {
+            "node": "Task Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task Parameters": {
+      "main": [
+        [
+          {
+            "node": "Start Codex Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Codex Task": {
+      "main": [
+        [
+          {
+            "node": "Wait Development",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Development": {
+      "main": [
+        [
+          {
+            "node": "Get Development Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Development Status": {
+      "main": [
+        [
+          {
+            "node": "Development Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Development Pending?": {
+      "main": [
+        [
+          {
+            "node": "Wait Development",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Development Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Development Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Start Claude Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Development Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Claude Review": {
+      "main": [
+        [
+          {
+            "node": "Wait Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Review": {
+      "main": [
+        [
+          {
+            "node": "Get Review Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Review Status": {
+      "main": [
+        [
+          {
+            "node": "Review Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Pending?": {
+      "main": [
+        [
+          {
+            "node": "Wait Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Final Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review Not Passed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}
