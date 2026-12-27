@@ -35,7 +35,7 @@ export class WorktreeManager {
     const branch = `agent/task-${taskId}`;
     const baseCommit = await this.git.currentHead(repositoryRoot, signal);
     await mkdir(path.dirname(location), { recursive: true });
-    await this.git.createWorktree(repositoryRoot, location, branch, signal);
+    await this.git.createWorktree(repositoryRoot, location, branch, signal, baseCommit);
     const resolvedLocation = await realpath(location);
     this.assertUnderRoot(resolvedLocation);
     return { path: resolvedLocation, branch, baseCommit };
@@ -51,10 +51,11 @@ export class WorktreeManager {
     );
     if (entry === undefined) return undefined;
     this.assertUnderRoot(entry.path);
-    return {
-      path: path.normalize(entry.path),
-      branch: entry.branch ?? `agent/task-${taskId}`,
-    };
+    // A user can repurpose a clean checkout between execution and review.
+    if (entry.branch !== `agent/task-${taskId}`) {
+      throw new Error("managed worktree is detached or on a different branch");
+    }
+    return { path: path.normalize(entry.path), branch: entry.branch };
   }
 
   async cleanup(repository: string, taskId: string, signal?: AbortSignal): Promise<void> {

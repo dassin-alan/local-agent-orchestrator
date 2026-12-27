@@ -42,6 +42,35 @@ afterEach(async () => {
 });
 
 describe("WorktreeManager", () => {
+  it("pins the checkout to the recorded commit if the source branch advances", async () => {
+    const repository = await createFixtureRepository();
+    class AdvancingGit extends GitClient {
+      override async currentHead(cwd: string, signal?: AbortSignal): Promise<string> {
+        const original = await super.currentHead(cwd, signal);
+        await runGit(cwd, ["commit", "--allow-empty", "-m", "concurrent source update"]);
+        return original;
+      }
+    }
+    const manager = new WorktreeManager(new AdvancingGit(), path.join(path.dirname(repository), "isolated"));
+    const created = await manager.create(repository, "pinned");
+    const git = new GitClient();
+    expect(await git.currentHead(repository)).not.toBe(created.baseCommit);
+    expect(await git.currentHead(created.path)).toBe(created.baseCommit);
+  });
+
+  it.each([["--detach"], ["-c", "manual"]])("preserves a checkout switched with %s", async (...args) => {
+    const repository = await createFixtureRepository();
+    const git = new GitClient();
+    const manager = new WorktreeManager(git, path.join(path.dirname(repository), "isolated"));
+    const created = await manager.create(repository, "handoff");
+    const original = await readFile(path.join(created.path, "README.md"));
+    await runGit(created.path, ["switch", ...args]);
+    await expect(manager.get(repository, "handoff")).rejects.toThrow(/branch/i);
+    await expect(manager.cleanup(repository, "handoff")).rejects.toThrow(/branch/i);
+    expect(await readFile(path.join(created.path, "README.md"))).toEqual(original);
+    expect(await git.statusPorcelain(repository)).toBe("");
+  });
+
   it("creates, queries and cleanly removes a task worktree", async () => {
     const repository = await createFixtureRepository();
     const worktreeRoot = path.join(path.dirname(repository), ".agent-worktrees");

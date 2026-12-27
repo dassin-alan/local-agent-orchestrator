@@ -48,8 +48,9 @@ export class GitClient {
     worktreePath: string,
     branch: string,
     signal?: AbortSignal,
+    startPoint = "HEAD",
   ): Promise<void> {
-    await this.run(repository, ["worktree", "add", "-b", branch, worktreePath, "HEAD"], signal);
+    await this.run(repository, ["worktree", "add", "-b", branch, worktreePath, startPoint], signal);
   }
 
   async listWorktrees(repository: string, signal?: AbortSignal): Promise<GitWorktreeEntry[]> {

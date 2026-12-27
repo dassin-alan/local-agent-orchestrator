@@ -1,5 +1,7 @@
 # Local Agent Orchestrator V1.1
 
+[工作树基线与分支切换实验](docs/engineering.md) · [CI](https://github.com/dassin-alan/local-agent-orchestrator/actions/workflows/ci.yml)
+
 Windows 本地 Agent Bridge：Codex 在隔离 Git Worktree 中开发，Bridge 独立验收，Claude Code 只读审查。服务只监听 `127.0.0.1:8787`。
 
 V1.1 仍然只有两个真实 Agent：
