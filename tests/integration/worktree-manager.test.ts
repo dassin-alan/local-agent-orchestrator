@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ async function runGit(cwd: string, args: string[]): Promise<void> {
 }
 
 async function createFixtureRepository(): Promise<string> {
-  const parent = await mkdtemp(path.join(tmpdir(), "bridge-worktree-"));
+  const parent = await mkdtemp(path.join(await realpath(tmpdir()), "bridge-worktree-"));
   temporaryDirectories.push(parent);
   const repository = path.join(parent, "fixture-repo");
   await mkdir(repository);
