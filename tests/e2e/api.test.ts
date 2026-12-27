@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
@@ -85,7 +85,7 @@ describe("HTTP API end-to-end", () => {
   let config: BridgeConfig;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), "bridge-api-"));
+    root = await mkdtemp(path.join(await realpath(tmpdir()), "bridge-api-"));
     repository = path.join(root, "fixture-repo");
     const dataDirectory = path.join(root, "data");
     await mkdir(repository);

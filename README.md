@@ -1,5 +1,7 @@
 # Local Agent Orchestrator
 
+[Which commit did the agent actually start from?](docs/engineering.md) · [CI](https://github.com/dassin-alan/local-agent-orchestrator/actions/workflows/ci.yml)
+
 [简体中文及 API 示例](README.zh-CN.md)
 
 Run a development task in a separate Git worktree, validate changes with server-defined checks, and request a read-only review. The Windows bridge listens on 127.0.0.1 port 8787. It never merges or pushes changes.

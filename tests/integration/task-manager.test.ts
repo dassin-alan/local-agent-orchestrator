@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -72,7 +72,7 @@ async function createHarness(options: { validationScript?: string; failReports?:
   dataDirectory: string;
   restart: () => Promise<TaskManager>;
 }> {
-  const root = await mkdtemp(path.join(tmpdir(), "bridge-manager-"));
+  const root = await mkdtemp(path.join(await realpath(tmpdir()), "bridge-manager-"));
   temporaryDirectories.push(root);
   const repository = path.join(root, "fixture-repo");
   const dataDirectory = path.join(root, "data");
