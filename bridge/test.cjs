@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict')
+const adapter=require('./jobs.cjs')
+assert.equal(adapter.execute('python',[2,4],5).mean,3)
+assert.equal(adapter.execute('node',[3,4],5).sum,7)
+assert.equal(adapter.execute('validate',[4,5],5).valid,true)
+assert.throws(()=>adapter.execute('unknown',[],1))
+assert.throws(()=>adapter.execute('python',[NaN],2))
